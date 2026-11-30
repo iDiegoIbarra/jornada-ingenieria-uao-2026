@@ -1,0 +1,122 @@
+@font-face {
+  font-family: "Outfit";
+  src: url("/fonts/Outfit-Variable.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --ink: #15161a;
+  --ink-soft: #3d3e45;
+  --ground: #eef0f3;
+  --surface: #ffffff;
+  --on-dark-soft: #c9cad1;
+  --l-pink: #d81e6c;
+  --l-orange: #d85d0c;
+  --l-blue: #0a62b8;
+  --l-purple: #7b2d9c;
+  --l-green: #0c8a49;
+  --l-sky: #6aa8ea;
+}
+
+.slidev-layout {
+  font-family: "Outfit", system-ui, sans-serif;
+  background: var(--ground);
+  color: var(--ink);
+  padding: 2.6rem 3.4rem 3.6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.slidev-layout.is-dark {
+  background: var(--ink);
+  color: #fff;
+}
+
+.slidev-layout h1 {
+  font-size: 2.7rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  margin: 0 0 1.4rem;
+}
+
+.slidev-layout h2 {
+  font-size: 1.35rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.slidev-layout p,
+.slidev-layout li {
+  font-size: 1.25rem;
+  line-height: 1.45;
+}
+
+.slidev-layout strong { font-weight: 700; }
+
+.soft { color: var(--ink-soft); }
+.is-dark .soft { color: var(--on-dark-soft); }
+.accent { color: var(--l-blue); }
+.is-dark .accent { color: var(--l-sky); }
+
+/* Tarjeta blanca simple */
+.panel {
+  background: var(--surface);
+  border-radius: 14px;
+  padding: 1.1rem 1.3rem;
+  box-shadow: 0 1px 2px rgb(21 22 26 / 0.06), 0 8px 22px -12px rgb(21 22 26 / 0.18);
+}
+
+/* Línea de metro reutilizable */
+.route {
+  position: relative;
+  display: grid;
+  gap: 1.5rem;
+}
+.route::before {
+  content: "";
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  top: 17px;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--line, var(--ink));
+}
+.stop {
+  position: relative;
+  display: grid;
+  gap: 0.4rem;
+  align-content: start;
+}
+.stop > i {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 9px solid var(--c, var(--ink));
+}
+.is-dark .stop > i { background: var(--ink); }
+.stop b { font-size: 1.35rem; margin-top: 0.6rem; }
+.stop span { font-size: 1.1rem; line-height: 1.4; color: var(--ink-soft); }
+.is-dark .stop span { color: var(--on-dark-soft); }
+
+/* Frase grande */
+.slidev-layout .big-quote {
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.slidev-layout img.shot {
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgb(21 22 26 / 0.08), 0 14px 30px -14px rgb(21 22 26 / 0.35);
+}
+
+/* Código en la demo */
+.slidev-layout pre {
+  font-size: 0.95rem !important;
+  line-height: 1.5 !important;
+  border-radius: 12px;
+}

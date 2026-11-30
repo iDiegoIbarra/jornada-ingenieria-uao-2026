@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0f1013">
+<title>Notas · Conferencia y taller UAO</title>
+<style>
+  :root {
+    --bg: #0f1013; --panel: #1a1c21; --rule: #2c2f36; --text: #f4f5f7; --soft: #a9acb5;
+    --accent: #6aa8ea; --bridge: #f2c230; --ok: #4cc38a; --warn: #f2a33a; --late: #ff6b6b;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: system-ui, Roboto, "Segoe UI", sans-serif; }
+  body { display: flex; flex-direction: column; overscroll-behavior: none; user-select: none; }
+
+  header { padding: max(10px, env(safe-area-inset-top)) 16px 8px; display: grid; gap: 6px; background: var(--bg); }
+  .tabs { display: flex; gap: 8px; }
+  .tab { flex: 1; padding: 8px 0; border-radius: 10px; border: 1.5px solid var(--rule); background: none; color: var(--soft); font: 600 15px system-ui; }
+  .tab[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .status { display: flex; justify-content: space-between; align-items: baseline; font-variant-numeric: tabular-nums; }
+  .plan { font-size: 17px; color: var(--soft); }
+  .plan b { color: var(--text); }
+  .pace { font-size: 17px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--panel); }
+  .pace.ok { color: var(--ok); } .pace.warn { color: var(--warn); } .pace.late { color: var(--late); }
+  .bar { height: 6px; border-radius: 3px; background: var(--rule); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); transition: transform 1s linear; }
+
+  main { flex: 1; overflow-y: auto; padding: 8px 18px 16px; }
+  .count { font-size: 14px; color: var(--soft); letter-spacing: .02em; }
+  h1 { margin: 4px 0 14px; font-size: 30px; line-height: 1.12; letter-spacing: -0.01em; }
+  .label { display: block; margin: 14px 0 4px; font-size: 13px; font-weight: 700; letter-spacing: .08em; color: var(--soft); }
+  .start { font-size: 22px; line-height: 1.35; font-weight: 600; color: var(--accent); margin: 0; }
+  ul { margin: 0; padding-left: 22px; }
+  li { font-size: 20px; line-height: 1.4; margin: 6px 0; }
+  li b { color: var(--text); }
+  li.sub { list-style: none; margin-left: -6px; color: var(--soft); font-size: 18px; }
+  .bridge { margin: 0; font-size: 21px; line-height: 1.35; font-weight: 700; color: var(--bridge); }
+  .note { margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: var(--panel); color: var(--soft); font-size: 16px; line-height: 1.4; }
+  pre { white-space: pre-wrap; font-size: 15px; line-height: 1.4; background: var(--panel); padding: 12px; border-radius: 10px; margin: 6px 0 0; }
+
+  footer { padding: 10px 16px max(12px, env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--rule); display: grid; grid-template-columns: 64px 1fr 64px; gap: 10px; align-items: center; }
+  .nav { height: 56px; border-radius: 14px; border: 0; background: var(--rule); color: var(--text); font: 700 26px system-ui; }
+  .next { min-width: 0; }
+  .next small { display: block; font-size: 12px; font-weight: 700; letter-spacing: .08em; color: var(--soft); }
+  .next span { display: block; font-size: 18px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .tools { display: flex; gap: 8px; justify-content: space-between; align-items: center; font-size: 14px; color: var(--soft); }
+  .tools button { padding: 6px 10px; border-radius: 8px; border: 1.5px solid var(--rule); background: none; color: var(--soft); font: 600 14px system-ui; }
+  .tools button[aria-pressed="true"] { border-color: var(--warn); color: var(--warn); }
+</style>
+</head>
+<body>
+<header>
+  <div class="tabs">
+    <button class="tab" data-deck="conferencia">Conferencia</button>
+    <button class="tab" data-deck="taller">Taller</button>
+  </div>
+  <div class="status">
+    <span class="plan" id="plan"></span>
+    <span class="pace" id="pace"></span>
+  </div>
+  <div class="bar"><i id="bar"></i></div>
+  <div class="tools">
+    <span id="clock"></span>
+    <button id="rehearse" aria-pressed="false">Modo ensayo</button>
+  </div>
+</header>
+
+<main id="card"></main>
+
+<footer>
+  <button class="nav" id="prev" aria-label="Anterior">‹</button>
+  <div class="next"><small>SIGUE</small><span id="next"></span></div>
+  <button class="nav" id="nextBtn" aria-label="Siguiente">›</button>
+</footer>
+
+<script>
+// Cada tarjeta: t = hora planeada (HH:MM), min = duración, title, start = frase de arranque,
+// ideas = viñetas, bridge = frase puente, note = recordatorio opcional, pre = texto para copiar.
+const DECKS = {
+  conferencia: [
+    { t: '14:10', min: 20, title: 'Antes de empezar', start: 'Respira. Hablas de cosas que ya sabes.',
+      ideas: ['Identificación oficial en la entrada', 'Proyector + HDMI · zoom del navegador al 125 %', 'Probar el reloj (avanzar y retroceder diapositivas)', 'Doble clic en <b>Iniciar-Conferencia-UAO</b> (escritorio)', 'Pestañas: localhost · repo campusfest-demo · sitio demo · ChatGPT nuevo (zoom 150 %)', 'Agua · celular en No molestar · brillo alto'],
+      bridge: 'A las 14:30: “Buenas tardes…”' },
+    { t: '14:30', min: 2, title: '1 · De las bases al impacto', start: '“Buenas tardes. Gracias por invitarme. Yo también estudié Ingeniería en Computación aquí en Oaxaca, en la Mixteca.”',
+      ideas: ['Pregunta a mano alzada: ¿quién entró imaginando que pronto iba a <b>crear cosas</b> con programación?', 'Sonríe · espera las manos', '“Yo también. Y lo que veía en las materias no se parecía a esa imagen.”'],
+      bridge: '“Les cuento cómo fui conectando esas dos cosas.”' },
+    { t: '14:32', min: 4, title: '2 · Lo que imaginaba y lo que encontré', start: '“Cuando entré a la universidad quería hacer cosas dinámicas con programación.”',
+      ideas: ['Encontré comandos, redes, bases de datos, sintaxis… <b>tecnicismos</b>', 'No veía qué estaba construyendo', '<b>“No veía cómo se conectaban las piezas”</b>', 'Aisladas no parecen nada; las apps reales están hechas de esas piezas', 'Pregunta sin pedir respuesta: ¿les ha pasado aprender algo y no imaginar dónde usarlo?'],
+      bridge: '“A mí me ayudó empezar a juntar piezas en proyectos.”' },
+    { t: '14:36', min: 2, title: '3 · Las piezas se juntan', start: '“En semestres más avanzados empecé a integrar lo que ya había visto.”',
+      ideas: ['Videojuegos y puntos de venta: lógica + datos + interacción', 'No entendí todo de golpe: fue un primer vistazo', '2021 · QA en <b>Sikanda</b>: app con juegos para enseñar español, zapoteco y mixteco a niñas y niños de Oaxaca', 'Casos de prueba, probar, reportar defectos → pensar en quien usa el producto', 'Aparte: Google Solution Challenge 2021 · <b>Top 50 Semi-finalist</b>', 'Empezando = juntando piezas · avanzados = combinándolas'],
+      bridge: '“La conexión completa me llegó después, ya trabajando.”',
+      note: 'NO decir que el Top 50 fue con Sikanda.' },
+    { t: '14:38', min: 5, title: '4 · Entenderlo en la práctica', start: '“Al iniciar mi vida profesional entendí cómo se conectaban esas bases. Se los explico con una app inventada: CampusFest.”',
+      ideas: ['En el trabajo casi nunca empiezas en blanco: sistemas que ya existen, equipo, revisión', 'Petición: “muestra cuántos lugares quedan”', '¿Y si se inscriben de más? ¿si queda 1? ¿si ya pasó? ¿si es gratis?', '<b>Pregunta → regla → prueba</b>', 'Pregunta (1 min): “¿qué caso probarían ustedes?” · escucha 2', 'Los fundamentos no son trámite'],
+      bridge: '“Entender el sistema no hizo que desaparecieran mis dudas.”' },
+    { t: '14:43', min: 6, title: '5 · Lo que me costaba + el error de ayer', start: '“Una de las cosas más difíciles para mí fue sentirme capaz.”',
+      ideas: ['Proponer ideas · compatibilidades · documentación larga', 'Problema más pequeño · probar · pedir ayuda · sí, arruiné builds y deploys', '<b>Ayer:</b> preparando el taller, publiqué el sitio…', '<span class="sub">Esperaba → que se desplegara solo</span>', '<span class="sub">Pasó → “no se encontró el paquete del sitio”</span>', '<span class="sub">Pensé → “configuré algo mal”</span>', '<span class="sub">Hice → leí el log con un agente de IA → bug de GitHub reportado ese día</span>', '<span class="sub">Cambié → separé el paso en dos + reintento → verde</span>', '<b>El error es información</b>', '¿Qué esperaba? ¿Qué pasó? ¿Qué cambió? ¿Cómo lo compruebo?'],
+      bridge: '“Y fíjense: lo resolví con un agente de IA. Eso no siempre fue así.”' },
+    { t: '14:49', min: 7, title: '6 · GIRO: de escribir código a diseñar el entorno', start: '“Les voy a contar cómo cambió mi forma de trabajar en unos dos años.”',
+      ideas: ['<b>1.</b> ChatGPT: copiar pedazos de código, buscar bugs · sin contexto del proyecto', '<b>2.</b> Migré un proyecto viejo a GitHub → Copilot en el repo · ayudaba un poco', '<b>3.</b> Agentes + Claude → darles la información de <b>todos mis proyectos</b>', 'Skills (Impeccable, Playwright) · servidores MCP · tokens personales con límites', '<b>Mi rol cambió:</b> arquitectura, reglas de diseño, dependencias, límites, prompts bien definidos', 'Creo un <b>entorno</b>: de dónde sacar info, qué tecnología, a quién preguntar, qué límites, cómo probar', 'Apps de escritorio · web heredadas · herramientas web internas'],
+      bridge: '“Suena a que la IA hace todo. No. La clave es cómo la controlo.”',
+      note: 'Sin nombres de productos ni de la empresa.' },
+    { t: '14:56', min: 6, title: '7 · Cómo controlo la IA', start: '“Les comparto cómo lo controlo, porque ahí está la ingeniería.”',
+      ideas: ['<b>Contexto:</b> instrucciones versionadas en cada repo', '<b>Diseño:</b> reglas de diseño como código · elegir opciones visuales antes de programar', '<b>Validación:</b> pruebas + pipelines + revisión', '<b>Aprendizaje:</b> cada hallazgo se vuelve regla (“nunca mostrar texto técnico”)', '<b>Límites:</b> solo lectura por defecto · mis credenciales · registro · yo apruebo', '<b>Responsabilidad:</b> si no puedo explicarlo, no entra', 'No compartan contraseñas, datos personales ni código confidencial con una IA'],
+      bridge: '“La IA amplía lo que puedo construir, siempre que yo defina límites y valide el resultado.”' },
+    { t: '15:02', min: 3, title: '8 · No necesitas saberlo todo', start: '“Quiero cerrar con dos ideas para dos momentos de la carrera.”',
+      ideas: ['<b>Empezando:</b> no concluyas que no eres capaz; falta tiempo y contexto', '<b>Avanzados:</b> integrar, colaborar, explicar decisiones, revisar impacto', 'No hay receta que garantice trabajo; estas bases sí construyen sistemas reales', 'Reto: <b>1 habilidad técnica + 1 humana</b> este semestre', '<b>“Sus dudas no significan que no sean capaces…”</b>', 'Taller hoy · <b>15:45 · Aula C24</b>'],
+      bridge: '“Ahora sí, vamos a verlo en vivo.”' },
+    { t: '15:05', min: 3, title: 'Demo 1/6 · Observar', start: 'Pestaña 1 (localhost). “Esta es CampusFest. ¿Qué ven raro?”',
+      ideas: ['Espera 2–3 respuestas', 'Pista si nadie habla: “miren el precio de la Posada”', 'Regla: <b>0 → “Gratis”</b> · otro precio igual ($50) · nada más'],
+      bridge: '“Vamos a arreglarlo como en un equipo real.”',
+      note: 'Pestañas: 1 localhost · 2 repo campusfest-demo · 3 sitio demo · 4 ChatGPT (zoom 150 %). Nunca proyectes Copilot.' },
+    { t: '15:08', min: 3, title: 'Demo 2/6 · Rama y prueba', start: 'Pestaña 2: repo <b>campusfest-demo</b> → tecla <b>.</b>',
+      ideas: ['“Es el mismo editor que usarán en el taller.”', 'main → Create new branch → <b>fix/gratis</b>', '<b>tests/bugs.test.js</b> → [BUG-4] → <b>test.skip(</b> → <b>test(</b>', '“Activé la prueba: así sabremos si el cambio sirve.”'],
+      bridge: '“Ahora le pido el código a la IA.”',
+      note: 'NUNCA en iDiegoIbarra/campusfest: es el template de los alumnos.' },
+    { t: '15:11', min: 2, title: 'Demo 3/6 · Prompt en vivo', start: 'Copia <b>formatPrice</b> de src/js/logic.js → pestaña 4 ChatGPT',
+      ideas: ['“Esta función muestra $0 cuando el precio es 0. Cámbiala para que 0 regrese Gratis y los demás precios sigan como $50. No cambies el nombre ni nada más.”', 'Lee la respuesta: “¿cumple la regla?”', 'Si falla, escríbelo tú ↓'],
+      pre: "export function formatPrice(price) {\n  return price === 0 ? 'Gratis' : `$${price}`;\n}",
+      bridge: '“Lo aplico y que el pipeline decida.”' },
+    { t: '15:13', min: 2, title: 'Demo 4/6 · Commit y PR', start: 'Pega en github.dev → Ctrl+Shift+G → “Gratis en lugar de $0” → Commit & Push',
+      ideas: ['Pestaña 2 → recarga → <b>Compare & pull request</b> → Create', 'Checks <b>1 · Validar</b> y <b>2 · Compilar</b> (~30 s)', 'Details de Validar → <b>BUG-4 ✅</b>', '“Si la IA se equivocaba, esto estaría en rojo y no se publica.”'],
+      bridge: '“Hago merge y vemos el pipeline.”' },
+    { t: '15:15', min: 2, title: 'Demo 5/6 · Merge y CI/CD', start: '<b>Merge pull request → Confirm</b> → pestaña Actions',
+      ideas: ['<b>4 · CI/CD</b>: Validar → Compilar → Empaquetar → Publicar (~1 min)', 'Mientras corre: “si un paso falla, no llega a producción”', 'Si Publicar falla: “esto me pasó ayer” → Run workflow'],
+      bridge: '“Veamos el sitio publicado.”' },
+    { t: '15:17', min: 3, title: 'Demo 6/6 · Resultado y puente', start: 'Pestaña 3 (sitio demo) → <b>Ctrl+F5</b>',
+      ideas: ['Posada → <b>Gratis</b> ✅ · minisumo → <b>$50</b> ✅', 'Pie de página: <b>el commit cambió</b> → llegó por el pipeline', 'Taller <b>15:45 · Aula C24</b> · quedan 7 errores · la IA se vale · el juez es el pipeline'],
+      bridge: '“¿Preguntas?”' },
+    { t: '15:20', min: 10, title: 'Preguntas', start: '“¿Qué preguntas tienen?”',
+      ideas: ['<b>¿IA quita trabajo?</b> Cambia tareas; entender, limitar, revisar y comunicar siguen siendo de personas', '<b>¿Qué aprendo?</b> Lógica, datos, redes, Git, pruebas → luego una pila', '<b>¿Primer trabajo?</b> Proyectos que puedas explicar, colaborar, prácticas', '<b>¿Qué IA usas?</b> ChatGPT, Copilot, Claude, agentes · el método se queda', '<b>¿Tu empresa?</b> No hablo de temas internos', '<b>Si no sé:</b> “Prefiero no inventar; así lo investigaría…”'],
+      bridge: '15:30 · “Gracias. Los espero 15:45 en el Aula C24.”' },
+  ],
+  taller: [
+    { t: '15:30', min: 15, title: 'Traslado y montaje', start: 'Llevar la laptop al Aula C24 (ya no hay que revertir nada).',
+      ideas: ['Proyector · Wi-Fi · githubstatus.com', 'Terminal 2: marcador (GH_TOKEN fuera · GITHUB_TOKEN personal)', 'Abrir: marcador :8080 · CampusFest :5173 · template · Issue #1', 'QR o enlace: github.com/iDiegoIbarra/campusfest'],
+      bridge: '“Bienvenidos. Hoy no se trata de programar más, sino de entregar con confianza.”' },
+    { t: '15:45', min: 10, title: '1 · Arranque', start: '“Hoy no se trata de programar más, sino de entregar con confianza.”',
+      ideas: ['Wi-Fi + iniciar sesión en GitHub', 'QR del template', 'Reglas: <b>se vale usar IA · el pipeline es el juez</b>', 'Marcador en el proyector'],
+      bridge: '“Primero: ¿qué es GitHub Actions?”' },
+    { t: '15:55', min: 15, title: '2 · ¿Qué es GitHub Actions?', start: 'Proyecta CampusFest con bugs.',
+      ideas: ['Workflow · trigger (on) · job · step · needs', 'Los 4: Validar · Compilar · Respaldo · CI/CD', 'Mostrar un run de CI/CD como grafo', '<b>Si Validar falla, no se publica</b>'],
+      bridge: '“Ahora cada quien hace su copia.”' },
+    { t: '16:10', min: 15, title: '3 · Setup', start: '“Use this template → campusfest → Public.”',
+      ideas: ['Settings → Pages → Source: <b>GitHub Actions</b>', 'Actions → CI/CD → <b>Re-run failed jobs</b>', 'El primer rojo es normal: leer un error también es trabajo', 'Comentar su usuario en el <b>Issue #1</b>'],
+      bridge: '“Vamos con el bug guiado: cupos negativos.”' },
+    { t: '16:25', min: 30, title: '4 · Bug guiado (BUG-0)', start: '“La Batalla de minisumo dice -3 lugares.”',
+      ideas: ['Tecla <b>.</b> → github.dev → rama <b>fix/bug-0</b>', 'Quitar <b>.skip</b> → Commit & Push → PR', '<b>Rojo:</b> Details → “Se esperaba 0 · Se obtuvo -3”', 'Corregir <b>spotsLeft</b> → push → verde', 'Merge → CI/CD → recargar el sitio → “Cupo lleno”'],
+      bridge: '“Revisemos el marcador.”' },
+    { t: '16:55', min: 5, title: '5 · Pausa y rescate', start: 'Mira el marcador: ¿quién no tiene “Publicado”?',
+      ideas: ['Ayuda a quien se atoró', 'Sin cuenta → trabaja en pareja'],
+      bridge: '“Quedan 7 bugs. 40 minutos. BUGS.md.”' },
+    { t: '17:00', min: 40, title: '6 · Competencia', start: '“BUGS.md tiene 7 bugs y pistas. Un bug por PR.”',
+      ideas: ['Circula por el salón', 'Marcador en vivo', 'Publicar falla → Actions → CI/CD → <b>Run workflow</b>', 'Rompió main → Revert'],
+      bridge: '“Último paso: respaldo.”' },
+    { t: '17:40', min: 5, title: '7 · Respaldo', start: '“Actions → 3 · Respaldo → Run workflow.”',
+      ideas: ['Artefacto vs Release', 'Por qué se respalda'],
+      bridge: '“Veamos el marcador final.”' },
+    { t: '17:45', min: 15, title: '8 · Premiación y cierre', start: 'Top 3 del marcador.',
+      ideas: ['Premios: fix al repo oficial + Hall of Fame · LinkedIn · 30 min de mentoría', 'En la industria: PR con checks obligatorios, despliegues automáticos, respaldos', 'Preguntas'],
+      bridge: '18:00 · “Gracias.”' },
+  ],
+};
+
+const state = JSON.parse(localStorage.getItem('notas-uao') || '{"deck":"conferencia","index":0,"rehearse":false,"rehearseStart":null}');
+const $ = (id) => document.getElementById(id);
+
+function save() { localStorage.setItem('notas-uao', JSON.stringify(state)); }
+function minutes(hhmm) { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; }
+function fmt(totalSeconds) {
+  const sign = totalSeconds < 0 ? '−' : '+';
+  const s = Math.abs(Math.round(totalSeconds));
+  return `${sign}${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+// Modo ensayo: al presionarlo, "ahora" cuenta como la hora de la tarjeta 2 (inicio real del bloque).
+function nowMinutes() {
+  if (state.rehearse && state.rehearseStart) {
+    return minutes(DECKS[state.deck][1].t) + (Date.now() - state.rehearseStart) / 60000;
+  }
+  const now = new Date();
+  return now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+}
+
+function render() {
+  const deck = DECKS[state.deck];
+  state.index = Math.max(0, Math.min(state.index, deck.length - 1));
+  const card = deck[state.index];
+  const next = deck[state.index + 1];
+
+  document.querySelectorAll('.tab').forEach((tab) => tab.setAttribute('aria-pressed', String(tab.dataset.deck === state.deck)));
+  $('rehearse').setAttribute('aria-pressed', String(state.rehearse));
+  $('rehearse').textContent = state.rehearse ? 'Salir del ensayo' : 'Modo ensayo';
+
+  $('card').innerHTML = `
+    <div class="count">${state.index + 1} / ${deck.length}</div>
+    <h1>${card.title}</h1>
+    <span class="label">ARRANQUE</span>
+    <p class="start">${card.start}</p>
+    <span class="label">IDEAS</span>
+    <ul>${card.ideas.map((idea) => idea.startsWith('<span class="sub">') ? `<li class="sub">${idea}</li>` : `<li>${idea}</li>`).join('')}</ul>
+    ${card.pre ? `<pre>${card.pre.replace(/</g, '&lt;')}</pre>` : ''}
+    <span class="label">PUENTE</span>
+    <p class="bridge">${card.bridge}</p>
+    ${card.note ? `<div class="note">⚠ ${card.note}</div>` : ''}`;
+  $('card').scrollTop = 0;
+  $('next').textContent = next ? `${next.t} · ${next.title}` : 'Fin';
+  tick();
+  save();
+}
+
+function tick() {
+  const card = DECKS[state.deck][state.index];
+  const start = minutes(card.t);
+  const now = nowMinutes();
+  const into = now - start;
+  const over = (now - (start + card.min)) * 60;
+  $('plan').innerHTML = `Plan <b>${card.t}</b> · ${card.min} min`;
+  const pace = $('pace');
+  if (into < 0) {
+    pace.textContent = `empieza en ${Math.ceil(-into)} min`;
+    pace.className = 'pace';
+  } else if (over > 60) {
+    pace.textContent = `${fmt(over)} tarde`;
+    pace.className = 'pace late';
+  } else if (over > -60) {
+    pace.textContent = 'cierra este bloque';
+    pace.className = 'pace warn';
+  } else {
+    pace.textContent = `quedan ${Math.ceil(-over / 60)} min`;
+    pace.className = 'pace ok';
+  }
+  $('bar').style.transform = `scaleX(${Math.max(0, Math.min(1, into / card.min))})`;
+  const d = new Date();
+  $('clock').textContent = state.rehearse ? 'Ensayo en curso' : d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+}
+
+function go(step) { state.index += step; render(); }
+
+$('prev').onclick = () => go(-1);
+$('nextBtn').onclick = () => go(1);
+document.querySelectorAll('.tab').forEach((tab) => tab.onclick = () => { state.deck = tab.dataset.deck; state.index = 0; render(); });
+$('rehearse').onclick = () => {
+  if (state.rehearse) {
+    state.rehearse = false;
+    state.rehearseStart = null;
+  } else {
+    state.rehearse = true;
+    state.rehearseStart = Date.now();
+    state.index = 1;
+  }
+  render();
+};
+
+// Tocar mitad derecha/izquierda de la tarjeta o deslizar. El scroll vertical no cambia de tarjeta.
+let touch = null;
+$('card').addEventListener('touchstart', (e) => { touch = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }, { passive: true });
+$('card').addEventListener('touchend', (e) => {
+  if (!touch) return;
+  const dx = e.changedTouches[0].clientX - touch.x;
+  const dy = e.changedTouches[0].clientY - touch.y;
+  if (Math.abs(dy) > 15 && Math.abs(dy) > Math.abs(dx)) { touch = null; return; }
+  if (Math.abs(dx) > 60) go(dx < 0 ? 1 : -1);
+  else go(touch.x > window.innerWidth / 2 ? 1 : -1);
+  touch = null;
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight' || e.key === ' ') go(1);
+  if (e.key === 'ArrowLeft') go(-1);
+});
+
+// Mantener la pantalla encendida cuando el navegador lo permite.
+async function keepAwake() {
+  try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
+keepAwake();
+
+setInterval(tick, 1000);
+render();
+</script>
+</body>
+</html>
